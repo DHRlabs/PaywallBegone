@@ -1,27 +1,80 @@
-// Removes Admiral ad-block-checker walls and unlocks page scroll.
-// Admiral only runs on pages that carry its initializer, so every other site is untouched.
+// Clears paywall and ad-block walls on news sites.
+//
+// Two layers. The network rules in rules.json stop the vendors whose scripts are safe to block.
+// This script removes the walls that survive that, and leaves every other site untouched: the
+// structural sweep only runs when one of the known vendors is actually on the page.
 
-const INITIALIZER = '#admiral-initializer';
-const VENDOR_HOST = /truescuba\.com|getadmiral\.com/i;
-const NAMED = '[id*="admiral" i],[class*="admiral" i]';
+// Presence of any of these means a wall vendor is running here.
+const VENDOR_MARKERS = [
+  '#admiral-initializer',
+  '.tp-modal',
+  '.tp-iframe-wrapper',
+  '.tp-backdrop',
+  '#inline-paywall',
+  '[id*="paywall" i]',
+  '[class*="paywall" i]',
+  '.piano-truncate-content',
+  '#zephr-container',
+  '[id$="-zephr-container"]',
+  '#digisubs-wrapper-large',
+  '#digisubs-toggle',
+  '#onetrust-consent-sdk',
+  '[id^="sp_message_container_"]',
+  '#didomi-host',
+  '#bc-target-body'
+];
 
-let admiralSeen = false;
+// Any script from one of these hosts also counts as a vendor being present.
+const VENDOR_HOSTS = /truescuba\.com|getadmiral\.com|tinypass\.com|piano\.io|sophi\.io|zephr\.com|blueconic\.net|privacy-mgmt\.com|privacy-center\.org|cookielaw\.org/i;
+
+// Globals the vendors install on window.
+const VENDOR_GLOBALS = [
+  () => typeof window.admiral === 'function',
+  () => typeof window.tinypass === 'object' && window.tinypass !== null,
+  () => typeof window.tp === 'object' && window.tp !== null && 'container' in window.tp,
+  () => typeof window.__duetZephrBackend !== 'undefined',
+  () => typeof window.sophi === 'object' && window.sophi !== null
+];
+
+// Walls that can be deleted outright.
+const REMOVE = [
+  '[id*="admiral" i]',
+  '[class*="admiral" i]',
+  '.tp-modal',
+  '.tp-iframe-wrapper',
+  '.tp-backdrop',
+  '#inline-paywall',
+  '#zephr-container',
+  '[id$="-zephr-container"]',
+  '#zephr-outcome',
+  '#digisubs-wrapper-large',
+  '#digisubs-toggle',
+  '[class*="digisubs"]'
+];
+
+// Piano truncates the article in the DOM and restores it on unlock. Drop the truncation.
+const UNTRUNCATE = '.piano-truncate-content';
+const UNLOCK_CLASSES = ['tp-modal-open', 'tp-article-modal-open'];
+
+let vendorSeen = false;
 let unlocked = false;
 let scheduled = false;
 
-function admiralOnPage() {
-  if (admiralSeen) {
+function vendorOnPage() {
+  if (vendorSeen) {
     return true;
   }
-  if (document.querySelector(INITIALIZER) || typeof window.admiral === 'function') {
-    admiralSeen = true;
-  } else if ([...document.scripts].some((s) => VENDOR_HOST.test(s.src || ''))) {
-    admiralSeen = true;
+  if (VENDOR_MARKERS.some((sel) => document.querySelector(sel))) {
+    vendorSeen = true;
+  } else if (VENDOR_GLOBALS.some((test) => test())) {
+    vendorSeen = true;
+  } else if ([...document.scripts].some((s) => VENDOR_HOSTS.test(s.src || ''))) {
+    vendorSeen = true;
   }
-  return admiralSeen;
+  return vendorSeen;
 }
 
-// Admiral locks scrolling with inline styles on html and body.
+// Every vendor here locks scrolling with inline styles on html or body.
 function scrollLocked() {
   return (
     document.body?.style.overflow === 'hidden' ||
@@ -34,10 +87,8 @@ function unlockScroll() {
     if (!el) {
       continue;
     }
-    for (const cls of [...el.classList]) {
-      if (cls.toLowerCase().includes('admiral')) {
-        el.classList.remove(cls);
-      }
+    for (const cls of UNLOCK_CLASSES) {
+      el.classList.remove(cls);
     }
     el.style.removeProperty('overflow');
     el.style.removeProperty('position');
@@ -58,24 +109,30 @@ function coversViewport(el) {
   return rect.width > innerWidth * 0.8 && rect.height > innerHeight * 0.4;
 }
 
-function sweep() {
-  if (!admiralOnPage()) {
+function sweep(force) {
+  if (!force && !vendorOnPage()) {
     return;
   }
 
   let cleared = false;
 
-  for (const el of document.querySelectorAll(NAMED)) {
-    if (el === document.documentElement || el === document.body) {
-      continue;
+  for (const sel of REMOVE) {
+    for (const el of document.querySelectorAll(sel)) {
+      if (el === document.documentElement || el === document.body) {
+        continue;
+      }
+      el.remove();
+      cleared = true;
     }
-    el.remove();
-    cleared = true;
   }
 
-  // Admiral's wall class names are obfuscated, so find it by shape instead: a near-fullscreen
+  for (const el of document.querySelectorAll(UNTRUNCATE)) {
+    el.classList.remove(UNTRUNCATE.slice(1));
+  }
+
+  // Wall class names are often obfuscated, so find the wall by shape instead: a near-fullscreen
   // layer stacked above everything else. Only look when the page is actually scroll-locked.
-  if (scrollLocked()) {
+  if (force || scrollLocked()) {
     for (const el of document.querySelectorAll('body *')) {
       if (!el.isConnected) {
         continue;
@@ -107,11 +164,14 @@ function queueSweep() {
   scheduled = true;
   setTimeout(() => {
     scheduled = false;
-    sweep();
+    sweep(false);
   }, 250);
 }
 
-sweep();
+// The toolbar button clears the current page even when no vendor was detected.
+globalThis.__paywallBegoneClear = () => sweep(true);
+
+sweep(false);
 new MutationObserver(queueSweep).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener('DOMContentLoaded', queueSweep);
 window.addEventListener('load', queueSweep);

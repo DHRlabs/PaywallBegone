@@ -16,5 +16,32 @@
       "urlFilter": "||getadmiral.com",
       "resourceTypes": ["script", "stylesheet", "image", "xmlhttprequest", "sub_frame", "ping", "other"]
     }
+  },
+  {
+    "id": 3,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||tinypass.com",
+      "resourceTypes": ["script", "stylesheet", "image", "xmlhttprequest", "sub_frame", "ping", "other"]
+    }
+  },
+  {
+    "id": 4,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||piano.io",
+      "resourceTypes": ["script", "stylesheet", "image", "xmlhttprequest", "sub_frame", "ping", "other"]
+    }
+  },
+  {
+    "id": 5,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||sophi.io",
+      "resourceTypes": ["script", "stylesheet", "image", "xmlhttprequest", "sub_frame", "ping", "other"]
+    }
   }
 ]
