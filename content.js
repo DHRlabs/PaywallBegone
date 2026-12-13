@@ -36,7 +36,7 @@ const VENDOR_GLOBALS = [
   () => typeof window.sophi === 'object' && window.sophi !== null
 ];
 
-// Walls that can be deleted outright.
+// Walls that can be deleted outright, matched in a single pass.
 const REMOVE = [
   '[id*="admiral" i]',
   '[class*="admiral" i]',
@@ -50,14 +50,13 @@ const REMOVE = [
   '#digisubs-wrapper-large',
   '#digisubs-toggle',
   '[class*="digisubs"]'
-];
+].join(',');
 
 // Piano truncates the article in the DOM and restores it on unlock. Drop the truncation.
-const UNTRUNCATE = '.piano-truncate-content';
+const UNTRUNCATE = 'piano-truncate-content';
 const UNLOCK_CLASSES = ['tp-modal-open', 'tp-article-modal-open'];
 
 let vendorSeen = false;
-let unlocked = false;
 let scheduled = false;
 
 function vendorOnPage() {
@@ -82,6 +81,7 @@ function scrollLocked() {
   );
 }
 
+// Inline styles beat any stylesheet rule, and stay reversible if the site locks scrolling again later.
 function unlockScroll() {
   for (const el of [document.documentElement, document.body]) {
     if (!el) {
@@ -90,18 +90,9 @@ function unlockScroll() {
     for (const cls of UNLOCK_CLASSES) {
       el.classList.remove(cls);
     }
-    el.style.removeProperty('overflow');
+    el.style.setProperty('overflow', 'auto');
     el.style.removeProperty('position');
   }
-
-  if (unlocked) {
-    return;
-  }
-  unlocked = true;
-  const style = document.createElement('style');
-  style.id = 'paywall-begone-scroll';
-  style.textContent = 'html,body{overflow:auto !important;position:static !important;}';
-  (document.head || document.documentElement).appendChild(style);
 }
 
 function coversViewport(el) {
@@ -116,25 +107,23 @@ function sweep(force) {
 
   let cleared = false;
 
-  for (const sel of REMOVE) {
-    for (const el of document.querySelectorAll(sel)) {
-      if (el === document.documentElement || el === document.body) {
-        continue;
-      }
-      el.remove();
-      cleared = true;
+  for (const el of document.querySelectorAll(REMOVE)) {
+    if (el === document.documentElement || el === document.body) {
+      continue;
     }
+    el.remove();
+    cleared = true;
   }
 
-  for (const el of document.querySelectorAll(UNTRUNCATE)) {
-    el.classList.remove(UNTRUNCATE.slice(1));
+  for (const el of document.querySelectorAll('.' + UNTRUNCATE)) {
+    el.classList.remove(UNTRUNCATE);
   }
 
   // Wall class names are often obfuscated, so find the wall by shape instead: a near-fullscreen
   // layer stacked above everything else. Only look when the page is actually scroll-locked.
   if (force || scrollLocked()) {
     for (const el of document.querySelectorAll('body *')) {
-      if (!el.isConnected) {
+      if (!el.isConnected || el.matches('header, nav')) {
         continue;
       }
       const style = getComputedStyle(el);
@@ -165,13 +154,16 @@ function queueSweep() {
   setTimeout(() => {
     scheduled = false;
     sweep(false);
-  }, 250);
+  }, 600);
 }
 
 // The toolbar button clears the current page even when no vendor was detected.
 globalThis.__paywallBegoneClear = () => sweep(true);
 
 sweep(false);
-new MutationObserver(queueSweep).observe(document.documentElement, { childList: true, subtree: true });
+new MutationObserver(queueSweep).observe(document.documentElement || document, {
+  childList: true,
+  subtree: true
+});
 document.addEventListener('DOMContentLoaded', queueSweep);
 window.addEventListener('load', queueSweep);
