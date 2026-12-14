@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Paywall Begone",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Clears paywall and ad-block walls on news sites and unlocks page scroll.",
   "icons": {
     "16": "icons/icon16.png",
