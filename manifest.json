@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Paywall Begone",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Clears paywall and ad-block walls on news sites and unlocks page scroll.",
   "icons": {
     "16": "icons/icon16.png",
@@ -20,7 +20,11 @@
   "background": {
     "service_worker": "background.js"
   },
-  "permissions": ["declarativeNetRequest", "scripting", "activeTab"],
+  "permissions": [
+    "declarativeNetRequest",
+    "scripting",
+    "activeTab"
+  ],
   "declarative_net_request": {
     "rule_resources": [
       {
@@ -32,8 +36,12 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_start",
       "all_frames": true
     }
